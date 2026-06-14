@@ -1,12 +1,13 @@
 import { create } from 'zustand';
 import type { 
   BattleState, BattleRecord, BattleLogEntry, 
-  Enemy, ReplayData, ReplayAction
+  Enemy, ReplayData, ReplayAction, CabinType, DutyEffectModifier
 } from '../types';
 import { getRandomEnemy, generateEnemyIntent } from '../data/enemies';
 import { useShipStore } from './useShipStore';
 import { useDiceStore } from './useDiceStore';
 import { useConfigStore } from './useConfigStore';
+import { useDutyStore } from './useDutyStore';
 import { 
   executePlayerActions, 
   executeEnemyIntent, 
@@ -53,6 +54,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     const { currentDifficulty } = get();
     const shipStore = useShipStore.getState();
     const config = useConfigStore.getState().config;
+    
+    useDutyStore.getState().loadSavedDutyState();
     
     shipStore.applyUpgradeEffects();
     const player = { ...shipStore.ship };
@@ -104,6 +107,13 @@ export const useGameStore = create<GameState>((set, get) => ({
     const diceStore = useDiceStore.getState();
     const config = useConfigStore.getState().config;
     const shipStore = useShipStore.getState();
+    const dutyStore = useDutyStore.getState();
+    
+    const cabinTypes: CabinType[] = ['engine', 'shield', 'weapon', 'repair', 'scanner'];
+    const cabinModifiers: Record<CabinType, DutyEffectModifier> = {} as Record<CabinType, DutyEffectModifier>;
+    cabinTypes.forEach(ct => {
+      cabinModifiers[ct] = dutyStore.getCabinModifier(ct);
+    });
     
     const { dice } = diceStore;
     const wasDefending = battleState.enemy.intent.type === 'defend';
@@ -118,7 +128,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       dice,
       battleState.player,
       preparedEnemy,
-      config
+      config,
+      cabinModifiers
     );
     
     let newState: BattleState = {
@@ -312,6 +323,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     
     const shipStore = useShipStore.getState();
     const config = useConfigStore.getState().config;
+    
+    useDutyStore.getState().updateFatigueAfterBattle();
     
     const reward = result === 'victory' 
       ? calculateReward(result, battleState.turn, get().currentDifficulty)

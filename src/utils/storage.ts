@@ -1,6 +1,7 @@
-import type { GameSaveData, Ship, Upgrade, GameConfig, BattleRecord, GameStats } from '../types';
+import type { GameSaveData, Ship, Upgrade, GameConfig, BattleRecord, GameStats, DutyState } from '../types';
 import { createDefaultShip, createDefaultUpgrades } from '../data/defaultShip';
 import { defaultConfig } from '../data/defaultConfig';
+import { createDefaultDutyState } from '../data/defaultDuty';
 
 const STORAGE_KEY = 'starship_dice_commander_save';
 
@@ -24,6 +25,7 @@ export function createDefaultSaveData(): GameSaveData {
     battleHistory: [],
     stats: { ...defaultStats },
     rewardPoints: 0,
+    dutyState: createDefaultDutyState(),
   };
 }
 
@@ -58,6 +60,7 @@ function validateSaveData(data: GameSaveData): GameSaveData {
     battleHistory: data.battleHistory || [],
     stats: { ...defaults.stats, ...data.stats },
     rewardPoints: typeof data.rewardPoints === 'number' ? data.rewardPoints : 0,
+    dutyState: data.dutyState || defaults.dutyState,
   };
 }
 
@@ -144,4 +147,14 @@ export function importSaveData(jsonString: string): boolean {
     console.error('Failed to import save data:', e);
     return false;
   }
+}
+
+export function saveDutyState(dutyState: DutyState): void {
+  const data = loadSaveData();
+  data.dutyState = dutyState;
+  saveSaveData(data);
+}
+
+export function loadDutyState(): DutyState {
+  return loadSaveData().dutyState;
 }

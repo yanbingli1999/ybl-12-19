@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Play, Flag, SkipForward, RotateCcw, Trophy, Skull } from 'lucide-react';
+import { Play, Flag, SkipForward, RotateCcw, Trophy, Skull, Users } from 'lucide-react';
 import { DiceArea } from '../components/Dice/DiceArea';
 import { CabinArea } from '../components/Cabin/CabinArea';
 import { ShipStatus } from '../components/Ship/ShipStatus';
@@ -7,9 +7,11 @@ import { EnemyIntent } from '../components/Ship/EnemyIntent';
 import { BattleLog } from '../components/BattleLog/BattleLog';
 import { FloatingText } from '../components/BattleLog/FloatingText';
 import { Modal } from '../components/UI/Modal';
+import { DutyStationPanel } from '../components/Duty/DutyStationPanel';
 import { useGameStore } from '../store/useGameStore';
 import { useDiceStore } from '../store/useDiceStore';
 import { useShipStore } from '../store/useShipStore';
+import { useDutyStore } from '../store/useDutyStore';
 import { hasAnyDiceAssigned } from '../utils/dice';
 
 export const BattlePage: React.FC = () => {
@@ -25,7 +27,12 @@ export const BattlePage: React.FC = () => {
   } = useGameStore();
   const { dice } = useDiceStore();
   const { rewardPoints, addRewardPoints } = useShipStore();
+  const { loadSavedDutyState } = useDutyStore();
   const [showResultModal, setShowResultModal] = useState(false);
+
+  useEffect(() => {
+    loadSavedDutyState();
+  }, [loadSavedDutyState]);
 
   useEffect(() => {
     if (battleState && battleState.result !== 'ongoing') {
@@ -80,58 +87,71 @@ export const BattlePage: React.FC = () => {
 
   if (!battleState) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="glass-panel neon-border p-8 rounded-xl max-w-md w-full text-center">
-          <div className="text-6xl mb-4">🚀</div>
-          <h2 className="text-2xl font-display font-bold text-neon-blue mb-4">
+      <div className="space-y-6">
+        <div className="glass-panel neon-border p-6 rounded-xl text-center">
+          <div className="text-5xl mb-3">🚀</div>
+          <h2 className="text-2xl font-display font-bold text-neon-blue mb-2">
             准备战斗
           </h2>
-          <p className="text-gray-400 mb-6">
-            选择难度，开始你的太空冒险！
+          <p className="text-gray-400">
+            选择难度、安排舰桥值班，然后开始你的太空冒险！
           </p>
-          
-          <div className="mb-6">
-            <label className="block text-sm text-gray-400 mb-2">难度选择</label>
-            <div className="flex gap-2 justify-center">
-              {[1, 2, 3, 4, 5].map(diff => (
-                <button
-                  key={diff}
-                  onClick={() => setDifficulty(diff)}
-                  className={`
-                    w-12 h-12 rounded-lg font-display font-bold
-                    transition-all duration-200
-                    ${currentDifficulty === diff
-                      ? 'bg-neon-blue text-space-900'
-                      : 'bg-space-700 text-gray-400 hover:bg-space-600'}
-                  `}
-                >
-                  {diff}
-                </button>
-              ))}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="space-y-6">
+            <div className="glass-panel neon-border p-6 rounded-xl">
+              <h3 className="text-xl font-display font-bold text-neon-blue mb-4 flex items-center gap-2">
+                <Users className="w-5 h-5" />
+                战前配置
+              </h3>
+
+              <div className="mb-6">
+                <label className="block text-sm text-gray-400 mb-2">难度选择</label>
+                <div className="flex gap-2">
+                  {[1, 2, 3, 4, 5].map(diff => (
+                    <button
+                      key={diff}
+                      onClick={() => setDifficulty(diff)}
+                      className={`
+                        flex-1 h-14 rounded-lg font-display font-bold text-lg
+                        transition-all duration-200
+                        ${currentDifficulty === diff
+                          ? 'bg-neon-blue text-space-900'
+                          : 'bg-space-700 text-gray-400 hover:bg-space-600'}
+                      `}
+                    >
+                      {diff}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-gray-500 mt-2">
+                  当前: 难度 {currentDifficulty} - {
+                    currentDifficulty <= 2 ? '新手' : 
+                    currentDifficulty <= 3 ? '普通' : 
+                    currentDifficulty <= 4 ? '困难' : '地狱'
+                  }
+                </p>
+              </div>
+
+              <div className="mb-6 p-4 bg-space-900/50 rounded-lg">
+                <div className="text-sm text-gray-400">当前点数</div>
+                <div className="text-3xl font-display font-bold text-neon-yellow">
+                  💰 {rewardPoints}
+                </div>
+              </div>
+
+              <button
+                onClick={handleStartBattle}
+                className="btn-primary w-full flex items-center justify-center gap-2 text-lg py-4"
+              >
+                <Play className="w-6 h-6" />
+                开始战斗
+              </button>
             </div>
-            <p className="text-xs text-gray-500 mt-2">
-              当前: 难度 {currentDifficulty} - {
-                currentDifficulty <= 2 ? '新手' : 
-                currentDifficulty <= 3 ? '普通' : 
-                currentDifficulty <= 4 ? '困难' : '地狱'
-              }
-            </p>
           </div>
 
-          <div className="mb-6 p-4 bg-space-900/50 rounded-lg">
-            <div className="text-sm text-gray-400">当前点数</div>
-            <div className="text-2xl font-display font-bold text-neon-yellow">
-              💰 {rewardPoints}
-            </div>
-          </div>
-
-          <button
-            onClick={handleStartBattle}
-            className="btn-primary w-full flex items-center justify-center gap-2 text-lg"
-          >
-            <Play className="w-6 h-6" />
-            开始战斗
-          </button>
+          <DutyStationPanel />
         </div>
       </div>
     );
@@ -172,6 +192,10 @@ export const BattlePage: React.FC = () => {
             <RotateCcw className="w-5 h-5" />
           </button>
         </div>
+      </div>
+
+      <div className="mb-4">
+        <DutyStationPanel compact disabled={isReplaying} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">

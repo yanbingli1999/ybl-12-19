@@ -1,6 +1,6 @@
 import type { 
   Ship, Enemy, Die, CabinType, DamageResult, BattleLogEntry,
-  GameConfig, AllocationResult, EnemyIntent
+  GameConfig, AllocationResult, EnemyIntent, DutyEffectModifier
 } from '../types';
 
 export function calculateDamage(
@@ -70,7 +70,18 @@ export function calculateCabinEffect(
   totalPoints: number,
   ship: Ship,
   enemy: Enemy,
-  config: GameConfig
+  config: GameConfig,
+  modifier: DutyEffectModifier = {
+    diceMultiplier: 1,
+    overheatThresholdDelta: 0,
+    critRateDelta: 0,
+    weaponDamageReductionChance: 0,
+    extraEnergyCost: 0,
+    repairSpeedBonus: 0,
+    evasionBonusDelta: 0,
+    shieldEfficiencyDelta: 0,
+    scanBonusDelta: 0,
+  }
 ): { 
   effect: string; 
   value: number; 
@@ -82,8 +93,10 @@ export function calculateCabinEffect(
     return { effect: '舱室已损坏，无法工作', value: 0, type: 'effect', isOverheated: false };
   }
 
-  const isOverheated = totalPoints > config.overheatThreshold;
-  const effectivePoints = isOverheated ? 0 : totalPoints;
+  const effectiveOverheatThreshold = config.overheatThreshold + modifier.overheatThresholdDelta;
+  const isOverheated = totalPoints > effectiveOverheatThreshold;
+  const modifiedPoints = Math.floor(totalPoints * modifier.diceMultiplier);
+  const effectivePoints = isOverheated ? 0 : modifiedPoints;
   const levelMultiplier = 1 + (cabin.level - 1) * 0.2;
 
   let result: { effect: string; value: number; type: 'damage' | 'heal' | 'shield' | 'effect' };
@@ -100,7 +113,8 @@ export function calculateCabinEffect(
       break;
     }
     case 'shield': {
-      const shieldGain = Math.floor(effectivePoints * 3 * levelMultiplier);
+      const shieldEfficiency = 1 + modifier.shieldEfficiencyDelta;
+      const shieldGain = Math.floor(effectivePoints * 3 * levelMultiplier * shieldEfficiency);
       result = {
         effect: isOverheated ? '护盾舱过热！无法充能' : `护盾充能 +${shieldGain}`,
         value: shieldGain,
@@ -109,7 +123,8 @@ export function calculateCabinEffect(
       break;
     }
     case 'repair': {
-      const healAmount = Math.floor(effectivePoints * 2 * levelMultiplier);
+      const repairBonus = 1 + modifier.repairSpeedBonus * 0.3;
+      const healAmount = Math.floor(effectivePoints * 2 * levelMultiplier * repairBonus);
       result = {
         effect: isOverheated ? '维修舱过热！无法工作' : `船体修复 +${healAmount} HP`,
         value: healAmount,
@@ -118,7 +133,7 @@ export function calculateCabinEffect(
       break;
     }
     case 'engine': {
-      const evasionBonus = effectivePoints * config.engineEvasionBonus * levelMultiplier;
+      const evasionBonus = effectivePoints * (config.engineEvasionBonus + modifier.evasionBonusDelta) * levelMultiplier;
       result = {
         effect: isOverheated ? '引擎舱过热！无法机动' : `引擎推进，闪避率 +${(evasionBonus * 100).toFixed(0)}%`,
         value: evasionBonus,
@@ -127,7 +142,7 @@ export function calculateCabinEffect(
       break;
     }
     case 'scanner': {
-      const evasionReduction = effectivePoints * config.scanEvasionReduction * levelMultiplier;
+      const evasionReduction = effectivePoints * (config.scanEvasionReduction + modifier.scanBonusDelta) * levelMultiplier;
       result = {
         effect: isOverheated ? '扫描舱过热！无法扫描' : `扫描完成，敌方闪避 -${(evasionReduction * 100).toFixed(0)}%`,
         value: evasionReduction,
@@ -264,7 +279,14 @@ export function executePlayerActions(
   dice: Die[],
   player: Ship,
   enemy: Enemy,
-  config: GameConfig
+  config: GameConfig,
+  cabinModifiers: Record<CabinType, DutyEffectModifier> = {
+    engine: { diceMultiplier: 1, overheatThresholdDelta: 0, critRateDelta: 0, weaponDamageReductionChance: 0, extraEnergyCost: 0, repairSpeedBonus: 0, evasionBonusDelta: 0, shieldEfficiencyDelta: 0, scanBonusDelta: 0 },
+    shield: { diceMultiplier: 1, overheatThresholdDelta: 0, critRateDelta: 0, weaponDamageReductionChance: 0, extraEnergyCost: 0, repairSpeedBonus: 0, evasionBonusDelta: 0, shieldEfficiencyDelta: 0, scanBonusDelta: 0 },
+    weapon: { diceMultiplier: 1, overheatThresholdDelta: 0, critRateDelta: 0, weaponDamageReductionChance: 0, extraEnergyCost: 0, repairSpeedBonus: 0, evasionBonusDelta: 0, shieldEfficiencyDelta: 0, scanBonusDelta: 0 },
+    repair: { diceMultiplier: 1, overheatThresholdDelta: 0, critRateDelta: 0, weaponDamageReductionChance: 0, extraEnergyCost: 0, repairSpeedBonus: 0, evasionBonusDelta: 0, shieldEfficiencyDelta: 0, scanBonusDelta: 0 },
+    scanner: { diceMultiplier: 1, overheatThresholdDelta: 0, critRateDelta: 0, weaponDamageReductionChance: 0, extraEnergyCost: 0, repairSpeedBonus: 0, evasionBonusDelta: 0, shieldEfficiencyDelta: 0, scanBonusDelta: 0 },
+  }
 ): {
   logs: BattleLogEntry[];
   newPlayer: Ship;
@@ -286,10 +308,19 @@ export function executePlayerActions(
   let enemyEvasionReduction = 0;
 
   const totalDicePoints = dice.reduce((sum, d) => sum + d.value, 0);
-  const energyCost = Math.floor(totalDicePoints * config.energyCostPerPoint);
+  const allocations = getAllocations(dice);
+  let extraEnergyTotal = 0;
+  for (const alloc of allocations) {
+    extraEnergyTotal += cabinModifiers[alloc.cabinType].extraEnergyCost;
+  }
+  const energyCost = Math.floor(totalDicePoints * config.energyCostPerPoint) + extraEnergyTotal;
   const actualEnergyCost = Math.min(newPlayer.energy, energyCost);
   const energyBefore = newPlayer.energy;
   newPlayer.energy = Math.max(0, newPlayer.energy - actualEnergyCost);
+  
+  if (extraEnergyTotal > 0) {
+    logs.push(createLog('player', 'effect', `值班策略额外消耗 ${extraEnergyTotal} 能量`, extraEnergyTotal, 1));
+  }
 
   // #region debug-point H1:energy-cost
   fetch("http://127.0.0.1:7777/event",{method:"POST",body:JSON.stringify({sessionId:"battle-mechanics-bugs",runId:"pre-fix",hypothesisId:"H1",location:"battle.ts:282",msg:"[DEBUG] Energy cost calculation",data:{totalDicePoints,energyCostPerPoint:config.energyCostPerPoint,energyCost,actualEnergyCost,energyBefore,energyAfter:newPlayer.energy},ts:Date.now()})}).catch(()=>{});
@@ -302,8 +333,6 @@ export function executePlayerActions(
   const energyShortage = energyCost > player.energy;
   const efficiencyPenalty = energyShortage ? 0.5 : 1;
 
-  const allocations = getAllocations(dice);
-
   for (const allocation of allocations) {
     const cabin = player.cabins.find(c => c.type === allocation.cabinType);
     if (!cabin) continue;
@@ -313,7 +342,17 @@ export function executePlayerActions(
       continue;
     }
 
-    const isOverheated = allocation.totalPoints > config.overheatThreshold;
+    const cabinModifier = cabinModifiers[allocation.cabinType];
+    const effectiveOverheatThreshold = config.overheatThreshold + cabinModifier.overheatThresholdDelta;
+    let isOverheated = allocation.totalPoints > effectiveOverheatThreshold;
+    
+    if (allocation.cabinType === 'weapon' && isOverheated && cabinModifier.weaponDamageReductionChance > 0) {
+      if (Math.random() < cabinModifier.weaponDamageReductionChance) {
+        isOverheated = false;
+        logs.push(createLog('system', 'effect', `谨慎操作避免了 ${cabin.name} 过热损坏！`, undefined, 1));
+      }
+    }
+    
     if (isOverheated) {
       damagedCabins.push(allocation.cabinType);
       logs.push(createLog('system', 'effect', `${cabin.name} 过热损坏！需要 ${config.repairCooldown} 回合冷却`, undefined, 1));
@@ -324,7 +363,8 @@ export function executePlayerActions(
       allocation.totalPoints * efficiencyPenalty,
       newPlayer,
       newEnemy,
-      config
+      config,
+      cabinModifier
     );
 
     logs.push(createLog('player', effect.type, effect.effect, effect.value, 1));
@@ -336,7 +376,8 @@ export function executePlayerActions(
           const sixCount = weaponDice.filter(d => d.value === 6).length;
           const bonusCritRate = sixCount * config.critBonusRate;
           const guaranteedCrit = sixCount >= 2;
-          const totalCritRate = Math.min(0.9, player.critRate + bonusCritRate);
+          const strategyCritBonus = cabinModifier.critRateDelta;
+          const totalCritRate = Math.max(0, Math.min(0.9, player.critRate + bonusCritRate + strategyCritBonus));
 
           // #region debug-point H2:six-crit-calc
           fetch("http://127.0.0.1:7777/event",{method:"POST",body:JSON.stringify({sessionId:"battle-mechanics-bugs",runId:"pre-fix",hypothesisId:"H2",location:"battle.ts:324",msg:"[DEBUG] Six-dice crit rate calculation",data:{weaponDice:weaponDice.map(d=>({id:d.id,value:d.value})),sixCount,bonusCritRate,baseCritRate:player.critRate,totalCritRate,critBonusRate:config.critBonusRate},ts:Date.now()})}).catch(()=>{});
@@ -393,12 +434,19 @@ export function executePlayerActions(
           newPlayer.hp = Math.min(newPlayer.maxHp, newPlayer.hp + effect.value);
           totalHealDone += healAmount;
           
+          const repairSpeedBonus = cabinModifier.repairSpeedBonus;
           newPlayer.cabins = newPlayer.cabins.map(c => {
             if (c.damaged && c.cooldown > 0) {
-              return { ...c, cooldown: c.cooldown - 1, damaged: c.cooldown - 1 > 0 };
+              const cooldownReduction = 1 + repairSpeedBonus;
+              const newCooldown = Math.max(0, c.cooldown - cooldownReduction);
+              return { ...c, cooldown: newCooldown, damaged: newCooldown > 0 };
             }
             return c;
           });
+          
+          if (repairSpeedBonus > 0) {
+            logs.push(createLog('player', 'effect', `冒险维修加速！额外减少 ${repairSpeedBonus} 回合冷却`, repairSpeedBonus, 1));
+          }
         }
         break;
       }

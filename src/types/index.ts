@@ -1,5 +1,36 @@
 export type CabinType = 'engine' | 'shield' | 'weapon' | 'repair' | 'scanner';
 
+export type DutyStation = 'navigation' | 'firecontrol' | 'shield' | 'repair' | 'intelligence';
+
+export type DutyStrategy = 'auto' | 'cautious' | 'adventurous';
+
+export interface DutyAssignment {
+  station: DutyStation;
+  cabinType: CabinType;
+  strategy: DutyStrategy;
+  fatigue: number;
+  consecutiveUseCount: number;
+  lastStrategy: DutyStrategy | null;
+}
+
+export interface DutyEffectModifier {
+  diceMultiplier: number;
+  overheatThresholdDelta: number;
+  critRateDelta: number;
+  weaponDamageReductionChance: number;
+  extraEnergyCost: number;
+  repairSpeedBonus: number;
+  evasionBonusDelta: number;
+  shieldEfficiencyDelta: number;
+  scanBonusDelta: number;
+}
+
+export interface DutyState {
+  assignments: Record<DutyStation, DutyAssignment>;
+  maxFatigue: number;
+  fatiguePenaltyThreshold: number;
+}
+
 export interface Die {
   id: string;
   value: number;
@@ -174,6 +205,7 @@ export interface GameSaveData {
   battleHistory: BattleRecord[];
   stats: GameStats;
   rewardPoints: number;
+  dutyState: DutyState;
 }
 
 export interface DiceFace {

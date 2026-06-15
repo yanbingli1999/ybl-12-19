@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { useDutyStore } from '../../store/useDutyStore';
 import { DUTY_STATION_CABIN_MAP, DUTY_STRATEGY_INFO, STATION_ORDER } from '../../data/defaultDuty';
 import type { DutyStation, DutyStrategy } from '../../types';
@@ -24,7 +24,7 @@ const strategyButtonStyles: Record<DutyStrategy, string> = {
 };
 
 export const DutyStationPanel: React.FC<DutyStationPanelProps> = ({ disabled, compact }) => {
-  const { dutyState, setStrategy, resetFatigue } = useDutyStore();
+  const { dutyState, setStrategy } = useDutyStore();
 
   const handleStrategyChange = (station: DutyStation, strategy: DutyStrategy) => {
     if (disabled) return;
@@ -48,14 +48,6 @@ export const DutyStationPanel: React.FC<DutyStationPanelProps> = ({ disabled, co
       <div className="glass-panel neon-border p-4 rounded-xl">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-lg font-display font-bold text-neon-blue">舰桥值班</h3>
-          <button
-            onClick={() => !disabled && resetFatigue()}
-            disabled={disabled}
-            className="p-1.5 rounded-lg bg-space-700 hover:bg-space-600 text-gray-400 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            title="重置所有疲劳"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
         </div>
         <div className="grid grid-cols-5 gap-2">
           {STATION_ORDER.map(station => {
@@ -98,18 +90,10 @@ export const DutyStationPanel: React.FC<DutyStationPanelProps> = ({ disabled, co
     <div className="glass-panel neon-border p-6 rounded-xl">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-xl font-display font-bold text-neon-blue">舰桥值班排班</h3>
-        <button
-          onClick={() => !disabled && resetFatigue()}
-          disabled={disabled}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-space-700 hover:bg-space-600 text-gray-400 hover:text-white text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        >
-          <RefreshCw className="w-4 h-4" />
-          重置疲劳
-        </button>
       </div>
 
       <p className="text-xs text-gray-500 mb-4">
-        选择每个值班席位的策略：自动为标准操作，谨慎降低风险但减少收益，冒险增强效果但增加消耗和过热概率。连续使用同一策略会积累疲劳！
+        选择每个值班席位的策略：自动为标准操作，谨慎降低风险但减少收益，冒险增强效果但增加消耗和过热概率。连续使用同一策略会积累疲劳，更换策略可缓解疲劳！
       </p>
 
       <div className="space-y-3">

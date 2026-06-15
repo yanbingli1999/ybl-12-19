@@ -1,7 +1,8 @@
 import React from 'react';
 import { Flame, AlertTriangle } from 'lucide-react';
-import type { Cabin, Die, CabinType } from '../../types';
+import type { Cabin, Die, CabinType, DutyStrategy } from '../../types';
 import { useConfigStore } from '../../store/useConfigStore';
+import { DUTY_STRATEGY_INFO } from '../../data/defaultDuty';
 
 interface CabinSlotProps {
   cabin: Cabin;
@@ -10,6 +11,8 @@ interface CabinSlotProps {
   onDrop: (cabinType: CabinType, dieId: string) => void;
   onRemoveDie: (dieId: string) => void;
   disabled?: boolean;
+  effectiveOverheatThreshold: number;
+  dutyStrategy: DutyStrategy;
 }
 
 const cabinColors: Record<CabinType, { bg: string; border: string; text: string; icon: string }> = {
@@ -27,11 +30,14 @@ export const CabinSlot: React.FC<CabinSlotProps> = ({
   onDrop,
   onRemoveDie,
   disabled,
+  effectiveOverheatThreshold,
+  dutyStrategy,
 }) => {
   const colors = cabinColors[cabin.type];
   const { config } = useConfigStore();
-  const isOverheated = totalPoints > config.overheatThreshold;
+  const isOverheated = totalPoints > effectiveOverheatThreshold;
   const isDamaged = cabin.damaged;
+  const strategyInfo = DUTY_STRATEGY_INFO[dutyStrategy];
 
   const handleDragOver = (e: React.DragEvent) => {
     if (!disabled && !isDamaged) {
@@ -71,7 +77,12 @@ export const CabinSlot: React.FC<CabinSlotProps> = ({
               {cabin.name}
               <span className="ml-2 text-xs text-gray-400">Lv.{cabin.level}</span>
             </h4>
-            <p className="text-xs text-gray-500">{cabin.description}</p>
+            <p className="text-xs text-gray-500">
+              {cabin.description}
+              <span className={`ml-2 ${strategyInfo.color}`}>
+                [{strategyInfo.icon}{strategyInfo.name}] 阈值:{effectiveOverheatThreshold}
+              </span>
+            </p>
           </div>
         </div>
         
@@ -114,7 +125,12 @@ export const CabinSlot: React.FC<CabinSlotProps> = ({
           总点数: {totalPoints}
           {isOverheated && (
             <span className="text-xs ml-2 text-neon-red">
-              (超过阈值 {config.overheatThreshold})
+              (超过阈值 {effectiveOverheatThreshold})
+            </span>
+          )}
+          {!isOverheated && (
+            <span className="text-xs ml-2 text-gray-500">
+              / {effectiveOverheatThreshold}
             </span>
           )}
         </div>

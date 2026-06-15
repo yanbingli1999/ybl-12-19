@@ -9,7 +9,6 @@ interface DutyStoreState {
   loadSavedDutyState: () => void;
   setStrategy: (station: DutyStation, strategy: DutyStrategy) => void;
   updateFatigueAfterBattle: () => void;
-  resetFatigue: (station?: DutyStation) => void;
   getModifier: (station: DutyStation) => DutyEffectModifier;
   getCabinModifier: (cabinType: import('../types').CabinType) => DutyEffectModifier;
   setDutyState: (state: DutyState) => void;
@@ -101,40 +100,6 @@ export const useDutyStore = create<DutyStoreState>((set, get) => ({
     
     set({ dutyState: newState });
     saveDutyState(newState);
-  },
-  
-  resetFatigue: (station) => {
-    const { dutyState } = get();
-    
-    if (station) {
-      const newState: DutyState = {
-        ...dutyState,
-        assignments: {
-          ...dutyState.assignments,
-          [station]: {
-            ...dutyState.assignments[station],
-            fatigue: 0,
-            consecutiveUseCount: 0,
-            lastStrategy: null,
-          },
-        },
-      };
-      set({ dutyState: newState });
-      saveDutyState(newState);
-    } else {
-      const newAssignments = { ...dutyState.assignments };
-      (Object.keys(newAssignments) as DutyStation[]).forEach(s => {
-        newAssignments[s] = {
-          ...newAssignments[s],
-          fatigue: 0,
-          consecutiveUseCount: 0,
-          lastStrategy: null,
-        };
-      });
-      const newState: DutyState = { ...dutyState, assignments: newAssignments };
-      set({ dutyState: newState });
-      saveDutyState(newState);
-    }
   },
   
   getModifier: (station) => {
